@@ -1,12 +1,14 @@
-# حارس البذرة (اسم مؤقت)
-1. فك الضغط وافتح المجلد في VS Code.
-2. `git init` ثم اربطه بمستودع جديد على GitHub.
-3. شغّل opencode من داخل هذا المجلد؛ يقرأ AGENTS.md والمهارات من .claude/skills.
-4. أول رسالة: «اقرأ AGENTS.md وdocs/ ثم ساعدني في المرحلة 0 خطوة خطوة».
+# Seedkeeper (Working Title)
 
-ملاحظة: مجلد .claude مخفي في بعض الأنظمة؛ في VS Code يظهر.
+1. Extract the project and open the folder in VS Code.
+2. Run `git init`, then connect the repository to a new GitHub repository.
+3. Run OpenCode from this folder. It reads `AGENTS.md` and the skills in `.claude/skills`.
+4. First prompt: "Read `AGENTS.md` and `docs/`, then guide me through Phase 0 step by step."
 
-## مصادر المهارات
-- Phaser الرسمية (MIT): https://github.com/phaserjs/skills
-- Addy Osmani agent-skills (MIT): https://github.com/addyosmani/agent-skills
-- beginner-mentor وgame-design-keeper وcombat-feel: كتبها Claude لهذا المشروع (غير مجربة بعد).
+Note: The `.claude` folder is hidden on some systems, but it is visible in VS Code.
+
+## Skill Sources
+
+- Official Phaser skills (MIT): https://github.com/phaserjs/skills
+- Addy Osmani's agent-skills (MIT): https://github.com/addyosmani/agent-skills
+- `beginner-mentor`, `game-design-keeper`, and `combat-feel`: written by Claude for this project (not yet tested).
