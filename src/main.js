@@ -1,5 +1,14 @@
 import Phaser from 'phaser';
 import {
+  ATTACK_ACTIVE_MS,
+  ATTACK_COMBO_HITS,
+  ATTACK_HITBOX_COLOR,
+  ATTACK_HITBOX_HEIGHT,
+  ATTACK_HITBOX_WIDTH,
+  ATTACK_RECOVERY_MS,
+  ATTACK_STARTUP_MS
+} from './data/combat.js';
+import {
   DOUBLE_TAP_MS,
   PLAYER_SPEED,
   ROLL_DURATION_MS,
@@ -51,11 +60,114 @@ class GameScene extends Phaser.Scene {
     this.lastLeftTap = -Infinity;
     this.lastRightTap = -Infinity;
 
+    this.attackPhase = 'none';
+    this.attackStrike = 0;
+    this.attackHold = false;
+    this.attackPhaseEndsAt = 0;
+    this.attackHitbox = null;
+
     this.rollKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.K);
     this.rollKey.on(Phaser.Input.Keyboard.Events.DOWN, () => this.handleRollKey());
 
+    this.attackKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.J);
+    this.attackKey.on(Phaser.Input.Keyboard.Events.DOWN, () => this.handleAttackDown());
+    this.attackKey.on(Phaser.Input.Keyboard.Events.UP, () => this.handleAttackUp());
+
     this.cursors.left.on(Phaser.Input.Keyboard.Events.DOWN, () => this.handleArrowTap(-1));
     this.cursors.right.on(Phaser.Input.Keyboard.Events.DOWN, () => this.handleArrowTap(1));
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.endAttack());
+  }
+
+  handleAttackDown() {
+    if (this.rollDirection !== 0 || this.attackPhase !== 'none') {
+      return;
+    }
+
+    this.attackPhase = 'startup';
+    this.attackStrike = 1;
+    this.attackHold = true;
+    this.attackPhaseEndsAt = this.time.now + ATTACK_STARTUP_MS;
+    this.player.body.setVelocityX(0);
+  }
+
+  handleAttackUp() {
+    this.attackHold = false;
+  }
+
+  updateAttackFacing() {
+    const left = this.cursors.left.isDown;
+    const right = this.cursors.right.isDown;
+
+    if (left !== right) {
+      this.facing = left ? -1 : 1;
+    }
+  }
+
+  createHitbox() {
+    this.removeHitbox();
+
+    const x = this.player.x + this.facing * (this.player.width / 2 + ATTACK_HITBOX_WIDTH / 2);
+    this.attackHitbox = this.add.rectangle(
+      x,
+      this.player.y,
+      ATTACK_HITBOX_WIDTH,
+      ATTACK_HITBOX_HEIGHT,
+      ATTACK_HITBOX_COLOR
+    );
+  }
+
+  removeHitbox() {
+    if (this.attackHitbox) {
+      this.attackHitbox.destroy();
+      this.attackHitbox = null;
+    }
+  }
+
+  endAttack() {
+    this.removeHitbox();
+    this.attackPhase = 'none';
+    this.attackStrike = 0;
+    this.attackHold = false;
+  }
+
+  updateAttack(now) {
+    while (this.attackPhase !== 'none') {
+      this.player.body.setVelocityX(0);
+
+      if (this.attackPhase === 'recovery') {
+        this.updateAttackFacing();
+      }
+
+      if (now < this.attackPhaseEndsAt) {
+        return true;
+      }
+
+      if (this.attackPhase === 'startup') {
+        this.attackPhase = 'active';
+        this.attackPhaseEndsAt += ATTACK_ACTIVE_MS;
+        this.createHitbox();
+        continue;
+      }
+
+      if (this.attackPhase === 'active') {
+        this.removeHitbox();
+        this.attackPhase = 'recovery';
+        this.attackPhaseEndsAt += ATTACK_RECOVERY_MS;
+        continue;
+      }
+
+      if (this.attackHold && this.attackKey.isDown && this.attackStrike < ATTACK_COMBO_HITS) {
+        this.attackStrike += 1;
+        this.attackPhase = 'startup';
+        this.attackPhaseEndsAt += ATTACK_STARTUP_MS;
+        continue;
+      }
+
+      this.endAttack();
+    }
+
+    return false;
   }
 
   handleRollKey() {
@@ -98,6 +210,7 @@ class GameScene extends Phaser.Scene {
       return;
     }
 
+    this.endAttack();
     this.rollDirection = direction;
     this.facing = direction;
     this.rollEndsAt = this.time.now + ROLL_DURATION_MS;
@@ -106,13 +219,19 @@ class GameScene extends Phaser.Scene {
   }
 
   update() {
+    const now = this.time.now;
+
     if (this.rollDirection !== 0) {
-      if (this.time.now < this.rollEndsAt) {
+      if (now < this.rollEndsAt) {
         this.player.body.setVelocityX(this.rollDirection * ROLL_SPEED);
         return;
       }
 
       this.rollDirection = 0;
+    }
+
+    if (this.attackPhase !== 'none' && this.updateAttack(now)) {
+      return;
     }
 
     const left = this.cursors.left.isDown;
