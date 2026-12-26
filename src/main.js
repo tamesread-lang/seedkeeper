@@ -1,6 +1,10 @@
 import Phaser from 'phaser';
-
-const PLAYER_SPEED = 250;
+import {
+  DOUBLE_TAP_MS,
+  PLAYER_SPEED,
+  ROLL_DURATION_MS,
+  ROLL_SPEED
+} from './data/player.js';
 
 class GameScene extends Phaser.Scene {
   constructor() {
@@ -40,16 +44,85 @@ class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.ground);
 
     this.cursors = this.input.keyboard.createCursorKeys();
+
+    this.facing = 1;
+    this.rollDirection = 0;
+    this.rollEndsAt = 0;
+    this.lastLeftTap = -Infinity;
+    this.lastRightTap = -Infinity;
+
+    this.rollKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.K);
+    this.rollKey.on(Phaser.Input.Keyboard.Events.DOWN, () => this.handleRollKey());
+
+    this.cursors.left.on(Phaser.Input.Keyboard.Events.DOWN, () => this.handleArrowTap(-1));
+    this.cursors.right.on(Phaser.Input.Keyboard.Events.DOWN, () => this.handleArrowTap(1));
+  }
+
+  handleRollKey() {
+    if (this.rollDirection !== 0) {
+      return;
+    }
+
+    const left = this.cursors.left.isDown;
+    const right = this.cursors.right.isDown;
+
+    if (left !== right) {
+      this.facing = left ? -1 : 1;
+    }
+
+    this.startRoll(this.facing);
+  }
+
+  handleArrowTap(direction) {
+    if (this.rollDirection !== 0) {
+      return;
+    }
+
+    const now = this.time.now;
+    const lastTap = direction < 0 ? this.lastLeftTap : this.lastRightTap;
+
+    if (now - lastTap <= DOUBLE_TAP_MS) {
+      this.startRoll(direction);
+      return;
+    }
+
+    if (direction < 0) {
+      this.lastLeftTap = now;
+    } else {
+      this.lastRightTap = now;
+    }
+  }
+
+  startRoll(direction) {
+    if (this.rollDirection !== 0) {
+      return;
+    }
+
+    this.rollDirection = direction;
+    this.facing = direction;
+    this.rollEndsAt = this.time.now + ROLL_DURATION_MS;
+    this.lastLeftTap = -Infinity;
+    this.lastRightTap = -Infinity;
   }
 
   update() {
+    if (this.rollDirection !== 0) {
+      if (this.time.now < this.rollEndsAt) {
+        this.player.body.setVelocityX(this.rollDirection * ROLL_SPEED);
+        return;
+      }
+
+      this.rollDirection = 0;
+    }
+
     const left = this.cursors.left.isDown;
     const right = this.cursors.right.isDown;
 
     if (left === right) {
       this.player.body.setVelocityX(0);
     } else {
-      this.player.body.setVelocityX(left ? -PLAYER_SPEED : PLAYER_SPEED);
+      this.facing = left ? -1 : 1;
+      this.player.body.setVelocityX(this.facing * PLAYER_SPEED);
     }
   }
 }
